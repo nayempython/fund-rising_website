@@ -1,8 +1,8 @@
-import authConfig from "@/auth.config";
-import NextAuth from "next-auth";
+import { NextRequest, NextResponse } from "next/server";
+import adminApp from "./lib/firebaseAdmin";
+import { getAuth } from "firebase-admin/auth";
 
-const { auth } = NextAuth(authConfig);
-
+// Keep all your original public routes
 const publicRoutes = [
   "/",
   "/about",
@@ -19,24 +19,33 @@ const publicRoutes = [
   "/api/payments",
 ];
 
-export default auth((req) => {
-  const { nextUrl, auth: session } = req;
-  const isPublic = publicRoutes.some((route) =>
-    nextUrl.pathname.startsWith(route),
-  );
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
 
-  if (!session && !isPublic) {
-    return Response.redirect(new URL("/login", nextUrl));
+  // Allow public routes
+  if (publicRoutes.some((route) => pathname.startsWith(route))) {
+    return NextResponse.next();
   }
 
-  if (
-    session &&
-    (nextUrl.pathname === "/login" || nextUrl.pathname === "/register")
-  ) {
-    return Response.redirect(new URL("/", nextUrl));
-  }
-});
+  // Get Firebase token from cookies
+  const token = req.cookies.get("token")?.value;
 
+  if (!token) {
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+
+  try {
+    // Verify Firebase token
+    await getAuth(adminApp).verifyIdToken(token);
+    return NextResponse.next();
+  } catch (err) {
+    console.error("Firebase auth error:", err);
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+}
+
+// Ensure middleware runs on Node runtime for Firebase Admin
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth).*)"],
+  runtime: "nodejs",
 };

@@ -1,20 +1,84 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-}
-
 datasource db {
   provider = "postgresql"
 }
 
+generator client {
+  provider = "prisma-client-js"
+}
+
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  uid           String         @id
+  email         String
+  role          UserRole       @default(USER)
+  name          String?
+  campaigns     Campaign[]     @relation("UserCampaigns")
+  registrations Registration[] @relation("UserRegistrations")
+  donations     Donation[]     @relation("UserDonations")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model Campaign {
+  slug          String     @id
+  title         String
+  tag           String
+  tagColor      String
+  image         String
+  raised        Int        @default(0)
+  goal          Int
+  donations     Int        @default(0)
+  userId        String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  user          User       @relation("UserCampaigns", fields: [userId], references: [uid])
+  donationItems Donation[] @relation("CampaignDonations")
+}
+
+model Event {
+  id            String         @id @default(cuid())
+  title         String
+  description   String
+  image         String
+  location      String
+  date          DateTime
+  time          String
+  tag           String
+  tagColor      String
+  createdBy     String
+  registrations Registration[] @relation("EventRegistrations")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Registration {
+  id         String             @id @default(cuid())
+  userId     String
+  eventId    String
+  status     RegistrationStatus @default(ACTIVE)
+  user       User               @relation("UserRegistrations", fields: [userId], references: [uid])
+  event      Event              @relation("EventRegistrations", fields: [eventId], references: [id])
+  createdAt  DateTime           @default(now())
+  canceledAt DateTime?
+}
+
+enum RegistrationStatus {
+  ACTIVE
+  CANCELED
+}
+
+model Donation {
+  id           String   @id @default(cuid())
+  userId       String
+  campaignSlug String
+  amount       Int
+  createdAt    DateTime @default(now())
+
+  user     User     @relation("UserDonations", fields: [userId], references: [uid])
+  campaign Campaign @relation("CampaignDonations", fields: [campaignSlug], references: [slug], onDelete: Cascade)
 }

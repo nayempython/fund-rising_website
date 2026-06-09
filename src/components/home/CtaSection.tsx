@@ -29,7 +29,7 @@ export default function CtaSection() {
             Become A Volunteer
           </a>
           <a
-            href="/donate"
+            href="/donations"
             className="px-8 py-3.5 bg-[#F56A01] hover:bg-orange-600 text-white font-semibold rounded-full transition-colors text-sm"
           >
             Donate Now

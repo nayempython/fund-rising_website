@@ -1,22 +1,40 @@
+// src/app/api/payments/stripe/create-session/route.ts
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-04-22.dahlia",
+  apiVersion: "2024-11-20.acacia",
 });
 
 export async function POST(request: Request) {
   try {
-    const { amount, campaignTitle, campaignSlug } = await request.json();
+    const { amount, campaignTitle, campaignSlug, userId, email } =
+      await request.json();
 
-    if (!amount || amount < 1) {
-      return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+    if (!amount || amount < 1 || !campaignSlug || !userId) {
+      return NextResponse.json(
+        { error: "Amount, campaign slug, and user ID are required" },
+        { status: 400 }
+      );
     }
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
     const session = await stripe.checkout.sessions.create({
+      // Card only — removes Bank, Klarna, Link, and all other methods
       payment_method_types: ["card"],
+
+      payment_method_options: {
+        card: {
+          request_three_d_secure: "automatic",
+        },
+      },
+
+      mode: "payment",
+
+      // Turn off Stripe's "save card for future" prompt
+      customer_creation: "if_required",
+
       line_items: [
         {
           price_data: {
@@ -25,16 +43,19 @@ export async function POST(request: Request) {
               name: campaignTitle ?? "Fundorex Donation",
               description: "Thank you for your generous donation!",
             },
-            unit_amount: Math.round(amount * 100), // cents
+            unit_amount: Math.round(Number(amount) * 100),
           },
           quantity: 1,
         },
       ],
-      mode: "payment",
-      success_url: `${appUrl}/donate/success?session_id={CHECKOUT_SESSION_ID}&provider=stripe&campaign=${encodeURIComponent(campaignSlug ?? "")}`,
-      cancel_url: `${appUrl}/donate/failed?provider=stripe`,
+
+      success_url: `${appUrl}/donations/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}/donations/failed`,
+
       metadata: {
-        campaignSlug: campaignSlug ?? "",
+        userId,
+        email: email ?? "",
+        campaignSlug,
         campaignTitle: campaignTitle ?? "",
         amount: String(amount),
       },
@@ -43,6 +64,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ url: session.url });
   } catch (error) {
     console.error("[STRIPE_CREATE_SESSION]", error);
-    return NextResponse.json({ error: "Failed to create payment session" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to create payment session" },
+      { status: 500 }
+    );
   }
 }

@@ -7,7 +7,7 @@ interface PageBannerProps {
 export default function PageBanner({ title, subtitle, breadcrumbs = [] }: PageBannerProps) {
   return (
     <section
-      className="relative py-20 text-white overflow-hidden"
+      className="relative py-20 text-white overflow-hidden pt-28 pb-20"
       style={{ background: "linear-gradient(135deg, #1B2D46 0%, #0d1e30 100%)" }}
     >
       <div
